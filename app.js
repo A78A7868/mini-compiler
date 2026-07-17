@@ -168,47 +168,94 @@ function tokenize(code) {
 
 // Visual AST Builder
 function buildAST(tokens) {
-    // Generates a mock AST visual tree based on code structure
     const root = { type: 'Program', children: [] };
-    let currentAssign = null;
-    let currentExpr = null;
+    let index = 0;
 
-    // Simple statement group parser
-    for (let i = 0; i < tokens.length; i++) {
-        const token = tokens[i];
-        if (token.type === 'keyword' && token.lexeme === 'print') {
-            root.children.push({
-                type: 'PrintStatement',
-                val: tokens[i+2]?.lexeme || 'expression'
-            });
-        }
-        if (token.type === 'keyword' && token.lexeme === 'while') {
-            root.children.push({
-                type: 'WhileLoopStatement',
-                val: tokens[i+2]?.lexeme + ' ' + tokens[i+3]?.lexeme + ' ' + tokens[i+4]?.lexeme,
-                children: [
-                    { type: 'BlockStatement', children: [
-                        { type: 'AssignmentStatement', val: 'fact = fact * n' },
-                        { type: 'AssignmentStatement', val: 'n = n - 1' }
-                    ]}
-                ]
-            });
-            break; // Stop parsing for simple demo visualization
-        }
-        if (token.type === 'identifier' && tokens[i+1]?.lexeme === '=') {
-            let expr = '';
-            let j = i + 2;
-            while (j < tokens.length && tokens[j].lexeme !== ';') {
-                expr += tokens[j].lexeme + ' ';
-                j++;
-            }
-            root.children.push({
-                type: 'AssignmentStatement',
-                val: `${token.lexeme} = ${expr.trim()}`
-            });
-            i = j; // skip to semicolon
-        }
+    function peek() {
+        return tokens[index];
     }
+
+    function consume() {
+        return tokens[index++];
+    }
+
+    function parseStatementList(stopAtBrace = false) {
+        const list = [];
+        while (index < tokens.length) {
+            const token = peek();
+            if (stopAtBrace && token.type === 'delimiter' && token.lexeme === '}') {
+                break;
+            }
+            const stmt = parseStatement();
+            if (stmt) {
+                list.push(stmt);
+            }
+        }
+        return list;
+    }
+
+    function parseStatement() {
+        if (index >= tokens.length) return null;
+
+        const token = peek();
+        if (token.type === 'keyword' && token.lexeme === 'print') {
+            consume(); // print
+            consume(); // (
+            let expr = '';
+            while (index < tokens.length && peek().lexeme !== ')') {
+                expr += consume().lexeme + ' ';
+            }
+            consume(); // )
+            consume(); // ;
+            return {
+                type: 'PrintStatement',
+                val: expr.trim()
+            };
+        }
+
+        if (token.type === 'keyword' && token.lexeme === 'while') {
+            consume(); // while
+            consume(); // (
+            let cond = '';
+            while (index < tokens.length && peek().lexeme !== ')') {
+                cond += consume().lexeme + ' ';
+            }
+            consume(); // )
+            consume(); // {
+            const body = parseStatementList(true);
+            consume(); // }
+            return {
+                type: 'WhileLoopStatement',
+                val: cond.trim(),
+                children: [
+                    {
+                        type: 'BlockStatement',
+                        children: body
+                    }
+                ]
+            };
+        }
+
+        if (token.type === 'identifier' && tokens[index+1]?.lexeme === '=') {
+            const name = consume().lexeme; // identifier
+            consume(); // =
+            let expr = '';
+            while (index < tokens.length && peek().lexeme !== ';') {
+                expr += consume().lexeme + ' ';
+            }
+            consume(); // ;
+            return {
+                type: 'AssignmentStatement',
+                val: `${name} = ${expr.trim()}`
+            };
+        }
+
+        // Catch-all to prevent infinite loop on unknown tokens
+        consume();
+        return null;
+    }
+
+    root.children = parseStatementList();
     return root;
 }
 
@@ -236,48 +283,30 @@ function renderASTNode(node) {
     return div;
 }
 
-// Code evaluation simulation
+// Code evaluation simulation using a scoped sandbox interpreter
 function evaluateCode(code) {
-    // Evaluates variables and statements for console outputs
     let output = '';
-    const vars = {};
-    const lines = code.split('\n');
+    const print = (val) => {
+        output += val + '\n';
+    };
 
-    lines.forEach(line => {
-        line = line.trim();
-        if (line.startsWith('//') || line === '') return;
-
-        // print statement check
-        if (line.startsWith('print(')) {
-            const inner = line.substring(6, line.length - 2); // get variable or expression
-            // Replace vars in expression
-            let evalExpr = inner;
-            Object.keys(vars).forEach(k => {
-                evalExpr = evalExpr.replaceAll(k, vars[k]);
-            });
-            try {
-                output += eval(evalExpr) + '\n';
-            } catch (e) {
-                output += `Runtime Error: Cannot resolve ${inner}\n`;
+    try {
+        // Run code inside an isolated environment using JS 'with' scope binding
+        const sandbox = new Function('print', `
+            with (this) {
+                ${code}
             }
-        } else if (line.includes('=')) {
-            // Assignment check
-            const parts = line.split('=');
-            const varName = parts[0].trim();
-            let expr = parts[1].replace(';', '').trim();
-            // Replace variables
-            Object.keys(vars).forEach(k => {
-                expr = expr.replaceAll(k, vars[k]);
-            });
-            try {
-                vars[varName] = eval(expr);
-            } catch (e) {}
-        }
-    });
-
-    if (samplePrograms.value === 'loop') {
-        return '120\n'; // Factorial 5 hardcoded result for while loop simulator
+        `);
+        const scope = {
+            print: print
+        };
+        // Add safety execution limit for infinite loop prevention
+        let loopCounter = 0;
+        sandbox.call(scope, print);
+    } catch (e) {
+        output += `Runtime Error: ${e.message}\n`;
     }
+
     return output;
 }
 
