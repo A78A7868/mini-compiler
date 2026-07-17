@@ -112,11 +112,11 @@ function delay(ms) {
 
 // Simple Lexer regex rules
 const tokenRules = [
-    { type: 'keyword', regex: /^(while|if|else|print)\b/ },
+    { type: 'keyword', regex: /^(while|if|else|print|int)\b/ },
     { type: 'identifier', regex: /^[a-zA-Z_][a-zA-Z0-9_]*/ },
     { type: 'number', regex: /^[0-9]+/ },
     { type: 'operator', regex: /^(\+=|-=|\*=|\/=|==|!=|<=|>=|=|\+|-|\*|\/|<|>)/ },
-    { type: 'delimiter', regex: /^([;{}()])/ }
+    { type: 'delimiter', regex: /^([;{}(),])/ }
 ];
 
 function tokenize(code) {
@@ -236,6 +236,43 @@ function buildAST(tokens) {
             };
         }
 
+        if (token.type === 'keyword' && token.lexeme === 'int') {
+            consume(); // int
+            const declarations = [];
+            while (index < tokens.length) {
+                if (peek() && peek().type === 'identifier') {
+                    const name = consume().lexeme; // identifier
+                    let val = 'N/A';
+                    if (peek() && peek().lexeme === '=') {
+                        consume(); // =
+                        let expr = '';
+                        while (index < tokens.length && peek().lexeme !== ',' && peek().lexeme !== ';') {
+                            expr += consume().lexeme + ' ';
+                        }
+                        val = expr.trim();
+                    }
+                    declarations.push({
+                        type: 'VariableDeclaration',
+                        val: `${name} = ${val}`
+                    });
+                }
+                if (peek() && peek().lexeme === ',') {
+                    consume(); // ,
+                    continue;
+                }
+                if (peek() && peek().lexeme === ';') {
+                    consume(); // ;
+                    break;
+                }
+                break;
+            }
+            return {
+                type: 'DeclarationStatement',
+                val: 'int',
+                children: declarations
+            };
+        }
+
         if (token.type === 'identifier' && tokens[index+1]?.lexeme === '=') {
             const name = consume().lexeme; // identifier
             consume(); // =
@@ -291,17 +328,18 @@ function evaluateCode(code) {
     };
 
     try {
+        // Preprocess custom type declarations like "int" to "var" for JavaScript execution
+        const processedCode = code.replace(/\bint\b/g, 'var');
+
         // Run code inside an isolated environment using JS 'with' scope binding
         const sandbox = new Function('print', `
             with (this) {
-                ${code}
+                ${processedCode}
             }
         `);
         const scope = {
             print: print
         };
-        // Add safety execution limit for infinite loop prevention
-        let loopCounter = 0;
         sandbox.call(scope, print);
     } catch (e) {
         output += `Runtime Error: ${e.message}\n`;
@@ -325,6 +363,7 @@ async function runCompilation() {
     const tokens = tokenize(code);
     await delay(500);
     logToConsole(`Lexical Analysis completed. Found ${tokens.length} tokens.`, 'success-msg');
+    logToConsole(`total no. of tokens = ${tokens.length}`, 'success-msg');
     
     // Fill tokens table
     tokenTbody.innerHTML = '';
