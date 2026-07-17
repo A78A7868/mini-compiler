@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LexiYacc // Compiler Construction Visualizer</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="glass-bg"></div>
+    <div class="grid-overlay"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="logo">
+                <i class="fa-solid fa-microchip logo-icon"></i>
+                <span class="logo-text">Lexi<span class="accent-text">Yacc</span></span>
+            </div>
+            <div class="header-status">
+                <span class="status-indicator active"></span>
+                <span class="status-label">LL(1) Parser Engine Online</span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="dashboard-grid">
+            <!-- Left Panel: Editor & Controls -->
+            <section class="panel editor-panel glass">
+                <div class="panel-header">
+                    <h2 class="panel-title"><i class="fa-solid fa-code"></i> Source Code Editor</h2>
+                    <div class="editor-select-wrapper">
+                        <select id="sample-programs" class="select-box">
+                            <option value="math">Simple Math Expression</option>
+                            <option value="variables">Variable Assignment</option>
+                            <option value="loop">While Loop (Factorial)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="editor-container">
+                    <div class="line-numbers" id="line-numbers">1</div>
+                    <textarea id="code-editor" spellcheck="false">// Preloaded math expression
+x = 10;
+y = 20;
+result = x + y * 5;
+print(result);</textarea>
+                </div>
+
+                <button id="compile-btn" class="btn primary-btn btn-glow">
+                    <span class="btn-text">Analyze & Execute</span>
+                    <i class="fa-solid fa-play"></i>
+                </button>
+            </section>
+
+            <!-- Right Panel: Tabs for Visualizations -->
+            <section class="panel visualizer-panel glass">
+                <div class="report-header">
+                    <h2 class="panel-title"><i class="fa-solid fa-magnifying-glass-chart"></i> Compilation Pipeline</h2>
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="lexer"><i class="fa-solid fa-receipt"></i> Lexer (Tokens)</button>
+                        <button class="tab-btn" data-tab="parser"><i class="fa-solid fa-sitemap"></i> Parser (AST)</button>
+                        <button class="tab-btn" data-tab="console"><i class="fa-solid fa-terminal"></i> Console</button>
+                        <button class="tab-btn" data-tab="rules"><i class="fa-solid fa-gears"></i> Lex/Yacc Spec</button>
+                    </div>
+                </div>
+
+                <!-- Tab 1: Lexical Analysis -->
+                <div class="tab-content active" id="tab-lexer">
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Lexeme</th>
+                                    <th>Token Type</th>
+                                    <th>Regex Match Rule</th>
+                                </tr>
+                            </thead>
+                            <tbody id="token-tbody">
+                                <tr>
+                                    <td colspan="3" class="empty-state">Run analysis to tokenize input code</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Syntax Analysis (AST) -->
+                <div class="tab-content" id="tab-parser">
+                    <div class="ast-visualizer" id="ast-container">
+                        <div class="empty-state">Run analysis to build Abstract Syntax Tree</div>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Console Output -->
+                <div class="tab-content" id="tab-console">
+                    <div class="terminal-body" id="compiler-console">
+                        <div class="terminal-line system-msg">LexiYacc Parser Engine v1.0.0 initialized.</div>
+                        <div class="terminal-line hint-msg">Ready to receive tokens. Click 'Analyze & Execute'.</div>
+                    </div>
+                </div>
+
+                <!-- Tab 4: Lex / Yacc Specifications -->
+                <div class="tab-content" id="tab-rules">
+                    <div class="rules-wrapper">
+                        <div class="rules-selector">
+                            <button class="spec-btn active" data-spec="lex">lex_rules.l (Lexer)</button>
+                            <button class="spec-btn" data-spec="yacc">grammar.y (Parser)</button>
+                        </div>
+                        <pre class="code-box"><code id="spec-code">// Select a spec file to inspect the compiler rules</code></pre>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Matrix Canvas background -->
+    <canvas id="matrix-canvas"></canvas>
+
+    <script src="app.js"></script>
+</body>
+</html>
